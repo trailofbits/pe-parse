@@ -1559,26 +1559,28 @@ bool getHeader(bounded_buffer *file, pe_header &p, bounded_buffer *&rem) {
     return false;
   }
 
-  /*
-   * Need to determine if this is a PE32 or PE32+ binary and use the
-   # correct size.
-   */
-  std::uint32_t rem_size;
-  if (p.nt.OptionalMagic == NT_OPTIONAL_32_MAGIC) {
-    // signature + file_header + optional_header_32
-    rem_size = sizeof(std::uint32_t) + sizeof(file_header) +
-               sizeof(optional_header_32);
-  } else if (p.nt.OptionalMagic == NT_OPTIONAL_64_MAGIC) {
-    // signature + file_header + optional_header_64
-    rem_size = sizeof(std::uint32_t) + sizeof(file_header) +
-               sizeof(optional_header_64);
-  } else {
+  if (p.nt.OptionalMagic != NT_OPTIONAL_32_MAGIC &&
+      p.nt.OptionalMagic != NT_OPTIONAL_64_MAGIC) {
     PE_ERR(PEERR_MAGIC);
     deleteBuffer(ntBuf);
     return false;
   }
 
-  // update 'rem' to point to the space after the header
+  /*
+   * The section table immediately follows the optional header, whose size is
+   * given by SizeOfOptionalHeader. This is not necessarily the size of
+   * optional_header_32 or optional_header_64, e.g. when a PE has fewer than
+   * NUM_DIR_ENTRIES data directories.
+   */
+  std::uint32_t rem_size = sizeof(std::uint32_t) + sizeof(file_header) +
+                           p.nt.FileHeader.SizeOfOptionalHeader;
+
+  // A section table starting past the end of the file is fine as long as
+  // there are no sections, so clamp to an empty buffer and let getSections
+  // reject any section headers it cannot read.
+  rem_size = std::min(rem_size, ntBuf->bufLen);
+
+  // update 'rem' to point to the section table
   rem = splitBuffer(ntBuf, rem_size, ntBuf->bufLen);
   deleteBuffer(ntBuf);
 

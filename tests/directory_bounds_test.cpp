@@ -1,5 +1,6 @@
 #include <pe-parse/parse.h>
 
+#include <algorithm>
 #include <array>
 #include <catch2/catch.hpp>
 #include <cstddef>
@@ -162,6 +163,9 @@ TestPe makeMinimalPe(std::uint32_t sectionRva = kSectionRva,
         kFileHeaderOffset + offsetof(file_header, Machine),
         IMAGE_FILE_MACHINE_I386);
   put16(pe, kFileHeaderOffset + offsetof(file_header, NumberOfSections), 1);
+  put16(pe,
+        kFileHeaderOffset + offsetof(file_header, SizeOfOptionalHeader),
+        sizeof(optional_header_32));
 
   put16(pe,
         optionalHeaderOffset() + offsetof(optional_header_32, Magic),
@@ -187,6 +191,16 @@ ParsedPePtr parse(TestPe &pe) {
   return ParsedPePtr(
       ParsePEFromPointer(pe.data(), static_cast<std::uint32_t>(pe.size())),
       DestructParsedPE);
+}
+
+int captureSection(void *ctx,
+                   const VA &base,
+                   const std::string &name,
+                   const image_section_header &,
+                   const bounded_buffer *) {
+  auto *sections = static_cast<std::vector<std::pair<VA, std::string>> *>(ctx);
+  sections->emplace_back(base, name);
+  return 0;
 }
 
 int countDebugDirectory(void *ctx,
@@ -269,6 +283,51 @@ TEST_CASE("oversized section raw data range is rejected", "[sections]") {
 
   REQUIRE_FALSE(p);
   REQUIRE(GetPEErr() == PEERR_SECT);
+}
+
+TEST_CASE("section table is located using SizeOfOptionalHeader", "[sections]") {
+  // An optional header with only two data directories is shorter than
+  // optional_header_32, so the section table starts earlier.
+  constexpr std::uint32_t kNumberOfRvaAndSizes = 2;
+  constexpr std::uint16_t kSizeOfOptionalHeader = static_cast<std::uint16_t>(
+      offsetof(optional_header_32, DataDirectory) +
+      (kNumberOfRvaAndSizes * sizeof(data_directory)));
+  constexpr std::size_t kSectionTableOffset =
+      optionalHeaderOffset() + kSizeOfOptionalHeader;
+
+  auto pe = makeMinimalPe();
+  put16(pe,
+        kNtHeaderOffset + offsetof(nt_header_32, FileHeader) +
+            offsetof(file_header, SizeOfOptionalHeader),
+        kSizeOfOptionalHeader);
+  put32(pe,
+        optionalHeaderOffset() +
+            offsetof(optional_header_32, NumberOfRvaAndSizes),
+        kNumberOfRvaAndSizes);
+
+  std::copy_n(pe.begin() + sectionHeaderOffset(),
+              sizeof(image_section_header),
+              pe.begin() + kSectionTableOffset);
+  std::fill_n(pe.begin() + sectionHeaderOffset(),
+              sizeof(image_section_header),
+              static_cast<std::uint8_t>(0));
+  putCString(
+      pe, kSectionTableOffset + offsetof(image_section_header, Name), ".text");
+  pe[sectionOffset(kSectionRva)] = 0xcc;
+
+  auto p = parse(pe);
+  INFO(GetPEErrString() << " at " << GetPEErrLoc());
+  REQUIRE(p);
+
+  std::vector<std::pair<VA, std::string>> sections;
+  IterSec(p.get(), captureSection, &sections);
+  REQUIRE(sections.size() == 1);
+  REQUIRE(sections[0].first == kSectionRva);
+  REQUIRE(sections[0].second == ".text");
+
+  std::uint8_t byte = 0;
+  REQUIRE(ReadByteAtVA(p.get(), kSectionRva, byte));
+  REQUIRE(byte == 0xcc);
 }
 
 TEST_CASE("debug directory data can end at section boundary", "[debug]") {

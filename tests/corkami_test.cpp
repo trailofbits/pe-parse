@@ -52,7 +52,7 @@ static int captureExport(void *ctx,
 
 static const std::unordered_set<std::string> kKnownPEFailure{
     "virtsectblXP.exe", "maxsec_lowaligW7.exe",
-    "maxsecXP.exe",     "nullSOH-XP.exe",
+    "maxsecXP.exe",     "sc.exe",
     "tinyXP.exe",       "tinydllXP.dll",
     "virtrelocXP.exe",  "foldedhdrW7.exe",
     "maxvals.exe",      "d_nonnull.dll",
@@ -67,7 +67,7 @@ static const std::unordered_set<std::string> kKnownPEFailure{
     "reloccryptXP.exe", "dosZMXP.exe",
     "tinyW7_3264.exe",  "dllfw.dll",
     "hdrcode.exe",      "ibrelocW7.exe",
-    "d_tiny.dll",       "sc.exe"};
+    "d_tiny.dll"};
 
 TEST_CASE("Corkami PEs smoketest", "[corkami]") {
   for (fs::path path : PEFilesInDir(CORKAMI_PE_PATH)) {
