@@ -1,0 +1,11 @@
+The pepy Python bindings and setup.py are covered by the BSD 2-Clause
+license in pepy/LICENSE.
+
+The extension includes pe-parse code under the MIT license in LICENSE.
+The platform-specific Unicode implementations carry additional notices.
+
+pe-parser-library/src/unicode_libicu.cpp
+Copyright (c) 2019 Trail of Bits, Inc.
+
+pe-parser-library/src/unicode_winapi.cpp
+Copyright (c) 2020 Trail of Bits, Inc.

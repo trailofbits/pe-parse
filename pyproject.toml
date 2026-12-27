@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=61.0", "wheel"]
+requires = ["setuptools>=77.0.3", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -9,7 +9,8 @@ description = "Python bindings for pe-parse"
 authors = [
     {name = "Wesley Shields", email = "wxs@atarininja.org"}
 ]
-license = "BSD-2-Clause"
+license = "BSD-2-Clause AND MIT"
+license-files = ["LICENSE", "pepy/LICENSE", "pepy/NOTICE"]
 requires-python = ">=3.10"
 classifiers = [
     "Development Status :: 5 - Production/Stable",
